@@ -64,35 +64,44 @@ function playStation(station) {
     });
 }
 
-function showStationsForCountry(countryName, countryCode) {
+async function showStationsForCountry(countryName, countryCode) {
     const url = `https://all.api.radio-browser.info/json/stations/search?countrycode=${countryCode}&order=clickcount&reverse=true&limit=15`;
+    const panel = document.getElementById('station-panel');
+    const list = document.getElementById('station-list');
+    const heading = document.getElementById('country-name');
 
-    fetch(url)
-        .then(res => res.json())
-        .then(stations => {
-            const panel = document.getElementById('station-panel');
-            const list = document.getElementById('station-list');
-            const heading = document.getElementById('country-name');
+    heading.textContent = countryName;
+    list.innerHTML = '';
+    panel.style.display = 'block';
 
-            heading.textContent = countryName;
-            list.innerHTML = '';
+    try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(5000) }); // Abort if server hangs
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const stations = await res.json(); // res ok only indicates headers and status came through. Wait for body to finish streaming in.
 
-            if (stations.length === 0) {
-                list.innerHTML = '<li>No stations found</li>';
-                panel.style.display = 'block';
-                return;
-            }
-            
-            stations.forEach(station => {
-                const item = document.createElement('li');
-                item.textContent = station.name;
-                item.title = station.name;
-                item.addEventListener('click', () => playStation(station));
-                list.appendChild(item);
-            });
+        if (stations.length === 0) {
+            list.innerHTML = '<li>No stations found</li>';
+            return;
+        }
 
-            panel.style.display = 'block';
+        stations.forEach(station => {
+            const item = document.createElement('li');
+            item.textContent = station.name;
+            item.title = station.name;
+            item.addEventListener('click', () => playStation(station));
+            list.appendChild(item);
         });
+    } catch (err) {
+        console.error(err);
+        list.innerHTML = '';
+        const item = document.createElement('li');
+        item.textContent = "Couldn't load stations.  ";
+        const retry = document.createElement('button');
+        retry.textContent = 'Try again';
+        retry.onclick = () => showStationsForCountry(countryName, countryCode);
+        item.appendChild(retry);
+        list.appendChild(item);
+    } 
 }
 
 document.getElementById('play-stop-btn').addEventListener('click', () => {
